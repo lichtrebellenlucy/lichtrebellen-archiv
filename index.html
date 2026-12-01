@@ -20,8 +20,9 @@ main{width:min(940px,100% - 28px);margin:0 auto 60px}
 #search:focus{border-color:var(--gold);box-shadow:0 0 0 3px #d7b66b1c}
 #clear{position:absolute;right:9px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:var(--muted);font-size:23px;padding:5px 9px;cursor:pointer}
 .controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}
-.filter-label{font-size:12px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;margin-right:2px}
-.filter{border:1px solid #4a4439;background:#171613;color:var(--soft);border-radius:999px;padding:9px 14px;font-size:13px;cursor:pointer;transition:.15s}
+.filter-row{display:flex;align-items:center;gap:10px;min-width:0}
+.filter-label{font-size:12px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;margin-right:2px;white-space:nowrap}
+.filter{border:1px solid #4a4439;background:#171613;color:var(--soft);border-radius:999px;padding:9px 14px;font-size:13px;cursor:pointer;transition:.15s;white-space:nowrap;flex:0 0 auto}
 .filter:hover{border-color:#9e8656}
 .filter.active{background:#4a3d25;border-color:#b99b5c;color:#ffedc4}
 #count{margin-left:auto;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
@@ -61,7 +62,7 @@ footer{text-align:center;color:#777166;font-size:11px;padding:25px 15px 40px}
 .connection-status{margin:14px 2px 0;color:#aaa397;font-size:12px;text-align:right}
 .connection-status.error{color:#e3a18c}
 .connection-status.ok{color:#b8ad91}
-@media(max-width:560px){header{padding:25px 16px 20px}.site-header-image{max-height:145px;margin-bottom:10px}.search-panel{padding:13px}.controls{gap:7px}.filter{padding:8px 11px;font-size:12px}#count{width:100%;margin:3px 0 0}.video{padding:14px}.video-top{flex-wrap:wrap}.video h3{min-width:100%;order:2}.pill{order:1}.results-head{align-items:flex-end}}
+@media(max-width:560px){header{padding:25px 16px 20px}.site-header-image{max-height:145px;margin-bottom:10px}.search-panel{padding:13px}.controls{display:block;margin-top:12px}.filter-row{gap:5px;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;padding-bottom:3px;scrollbar-width:none;-webkit-overflow-scrolling:touch}.filter-row::-webkit-scrollbar{display:none}.filter-label{font-size:9px;letter-spacing:.04em;margin-right:5px}.filter{padding:7px 9px;font-size:11px}#count{display:block;width:auto;margin:7px 0 0}.video{padding:14px}.video-top{flex-wrap:wrap}.video h3{min-width:100%;order:2}.pill{order:1}.results-head{align-items:flex-end}}
 
 .load-more-wrap{display:flex;justify-content:center;padding:18px 0 28px}
 .load-more{border:1px solid var(--gold,#b99a58);background:transparent;color:inherit;border-radius:999px;padding:12px 22px;font:inherit;cursor:pointer}
@@ -81,11 +82,13 @@ footer{text-align:center;color:#777166;font-size:11px;padding:25px 15px 40px}
       <button id="clear" aria-label="Suche leeren" title="Suche leeren">×</button>
     </div>
     <div class="controls">
-      <span class="filter-label">Anzeigen</span>
-      <button class="filter active" data-filter="all">Alle Videos</button>
-      <button class="filter" data-filter="public">Öffentliche</button>
-      <button class="filter" data-filter="unlisted">Nicht gelistet</button>
-      <button class="filter" data-filter="members">Mitgliedervideos</button>
+      <div class="filter-row">
+        <span class="filter-label">Anzeigen</span>
+        <button class="filter active" data-filter="all">Alle Videos</button>
+        <button class="filter" data-filter="public">Öffentliche</button>
+        <button class="filter" data-filter="unlisted">Nicht gelistet</button>
+        <button class="filter" data-filter="members">Mitgliedervideos</button>
+      </div>
       <span id="count" aria-live="polite">Archiv wird geladen …</span>
     </div>
     <p class="hint">Mehrere Suchbegriffe sind möglich. Alle eingegebenen Begriffe müssen im Titel oder in der Beschreibung vorkommen.</p>
@@ -193,7 +196,7 @@ function render(){
     const expanded=hasDescription?`<div class="full-description" data-full="${escapeHtml(v.id)}" hidden>${highlight(v.description,terms)}\n\n~ Manik | Lichtrebellen</div>`:'';
     const toggle=hasDescription?`<button class="description-toggle" data-action="toggle" data-id="${escapeHtml(v.id)}" aria-expanded="false">Ganze Beschreibung anzeigen ↓</button>`:'';
     const copy=hasDescription?`<button class="copy-description" data-action="copy" data-id="${escapeHtml(v.id)}">Beschreibung inkl. Titel kopieren</button>`:'';
-    return `<article class="video" data-video="${escapeHtml(v.id)}">${dateLabel}<div class="video-top"><h3>${highlight(v.title,terms)}</h3>${badge}</div>${preview}${toggle}${expanded}<div class="card-bottom"><span class="vidid">${escapeHtml(v.id)}</span><div class="card-actions">${copy}<a class="open" href="${escapeHtml(v.url)}" target="_blank" rel="noopener noreferrer">Auf YouTube öffnen ↗</a></div></div></article>`;
+    return `<article class="video" data-video="${escapeHtml(v.id)}">${dateLabel}<div class="video-top"><h3>${highlight(v.title,terms)}</h3>${badge}</div>${preview}${toggle}${expanded}<div class="card-bottom"><div class="card-actions">${copy}<a class="open" href="${escapeHtml(v.url)}" target="_blank" rel="noopener noreferrer">Auf YouTube öffnen ↗</a></div></div></article>`;
   }).join('');
   if(current.length>displayLimit) {
     const remaining=current.length-displayLimit;
