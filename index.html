@@ -40,6 +40,7 @@ main{width:min(940px,100% - 28px);margin:0 auto 60px}
 .pill.public{color:#c7c0ae;background:#2a2a25;border:1px solid #4b4a40}
 .pill.unlisted{color:#f0d99e;background:#3b3020;border:1px solid #79613a}
 .pill.unknown{color:#d4b3a8;background:#382824;border:1px solid #755047}
+.pill.playlist{color:#e8d5a5;background:#302a1d;border:1px solid #78623a}
 .snippet{color:#bdb5a7;font-size:13px;line-height:1.55;margin:10px 0 12px;white-space:pre-wrap;overflow-wrap:anywhere}
 .snippet mark{background:#705a2e;color:#fff0c9;border-radius:2px;padding:0 1px}
 .snippet.preview{cursor:pointer}
@@ -88,10 +89,11 @@ footer{text-align:center;color:#777166;font-size:11px;padding:25px 15px 40px}
         <button class="filter" data-filter="public">Öffentliche</button>
         <button class="filter" data-filter="unlisted">Nicht gelistet</button>
         <button class="filter" data-filter="members">Mitgliedervideos</button>
+        <button class="filter" data-filter="playlists">Playlists</button>
       </div>
       <span id="count" aria-live="polite">Archiv wird geladen …</span>
     </div>
-    <p class="hint">Mehrere Suchbegriffe sind möglich. Alle eingegebenen Begriffe müssen im Titel oder in der Beschreibung vorkommen.</p>
+    <p class="hint">Mehrere Suchbegriffe sind möglich. Gesucht wird in Videotiteln, Beschreibungen und Playlist-Titeln.</p>
   </section>
   <div id="connection-status" class="connection-status" role="status" aria-live="polite">Verbindung zur Archivdatenbank wird hergestellt …</div>
   <div class="results-head">
@@ -102,9 +104,10 @@ footer{text-align:center;color:#777166;font-size:11px;padding:25px 15px 40px}
 <footer>Ein persönliches Sucharchiv · Die Videos werden direkt auf YouTube geöffnet.</footer>
 <script>
 const API_URL = 'https://script.google.com/macros/s/AKfycbxoUbkfgifS0PgD1-ekKMw_9KJQOB4Ikx53n2-onLSm_r3N1cjI5_b5IJihUdP2DdMw/exec';
-const CACHE_KEY = 'lichtrebellen_archiv_cache_v4';
+const CACHE_KEY = 'lichtrebellen_archiv_cache_v5';
 const CACHE_MAX_AGE = 10 * 60 * 1000;
 let VIDEOS = [];
+let PLAYLISTS = [];
 let activeFilter = 'all';
 let current = [];
 let dataReady = false;
@@ -157,31 +160,46 @@ function visibilityLabel(v){
 function render(){
   const raw=search.value.trim();
   const terms=raw?normalize(raw).split(/\s+/).filter(Boolean):[];
+
   current=VIDEOS.filter(v=>{
     const isMember=v.membersAccess==='Mitgliedervideo';
     if(activeFilter==='members' && !isMember)return false;
     if(activeFilter==='public' && (v.visibility!=='public' || isMember))return false;
     if(activeFilter==='unlisted' && (v.visibility!=='unlisted' || isMember))return false;
+    if(activeFilter==='playlists')return false;
     const hay=normalize(v.title+' '+v.description);
     return terms.every(t=>hay.includes(t));
   });
+
   if(terms.length) {
     current.sort((a,b)=>score(b,terms)-score(a,terms)
       || new Date(effectivePublishedAt(b)||0)-new Date(effectivePublishedAt(a)||0));
   } else {
     current.sort((a,b)=>new Date(effectivePublishedAt(b)||0)-new Date(effectivePublishedAt(a)||0));
   }
-  count.textContent=current.length.toLocaleString('de-DE')+' von '+VIDEOS.length.toLocaleString('de-DE')+' Videos';
-  if(!dataReady && !VIDEOS.length){
+
+  const matchingPlaylists=(activeFilter==='playlists' || (activeFilter==='all' && terms.length))
+    ? PLAYLISTS.filter(p=>terms.every(t=>normalize(p.title).includes(t)))
+    : [];
+
+  count.textContent = activeFilter==='playlists'
+    ? matchingPlaylists.length.toLocaleString('de-DE')+' von '+PLAYLISTS.length.toLocaleString('de-DE')+' Playlists'
+    : terms.length
+      ? current.length.toLocaleString('de-DE')+' Videos · '+matchingPlaylists.length.toLocaleString('de-DE')+' Playlists'
+      : current.length.toLocaleString('de-DE')+' von '+VIDEOS.length.toLocaleString('de-DE')+' Videos';
+
+  if(!dataReady && !VIDEOS.length && !PLAYLISTS.length){
     results.innerHTML='<div class="empty"><strong>Archiv wird geladen</strong>Die Verbindung zur Datenbank wird hergestellt …</div>';
     return;
   }
-  if(!current.length){
-    results.innerHTML='<div class="empty"><strong>Nichts gefunden</strong>Versuche andere Suchbegriffe oder wähle „Alle Videos“.</div>';
+
+  if(!current.length && !matchingPlaylists.length){
+    results.innerHTML='<div class="empty"><strong>Nichts gefunden</strong>Versuche andere Suchbegriffe oder wähle einen anderen Bereich.</div>';
     return;
   }
+
   const shown=current.slice(0,displayLimit);
-  results.innerHTML=shown.map(v=>{
+  const videoCards=shown.map(v=>{
     const sn=snippetFor(v,terms);
     const isMember=v.membersAccess==='Mitgliedervideo';
     const visibility=isMember?'member':(v.visibility==='public'?'public':(v.visibility==='unlisted'?'unlisted':'unknown'));
@@ -198,12 +216,18 @@ function render(){
     const copy=hasDescription?`<button class="copy-description" data-action="copy" data-id="${escapeHtml(v.id)}">Beschreibung inkl. Titel kopieren</button>`:'';
     return `<article class="video" data-video="${escapeHtml(v.id)}">${dateLabel}<div class="video-top"><h3>${highlight(v.title,terms)}</h3>${badge}</div>${preview}${toggle}${expanded}<div class="card-bottom"><div class="card-actions">${copy}<a class="open" href="${escapeHtml(v.url)}" target="_blank" rel="noopener noreferrer">Auf YouTube öffnen ↗</a></div></div></article>`;
   }).join('');
+
+  const playlistCards=matchingPlaylists.map(p=>
+    `<article class="video"><div class="video-top"><h3>${highlight(p.title,terms)}</h3><span class="pill playlist">YouTube-Playlist</span></div><div class="card-bottom"><div class="card-actions"><a class="open" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">Playlist auf YouTube öffnen ↗</a></div></div></article>`
+  ).join('');
+
+  results.innerHTML=playlistCards+videoCards;
+
   if(current.length>displayLimit) {
     const remaining=current.length-displayLimit;
     results.insertAdjacentHTML('beforeend',`<div class="load-more-wrap"><button class="load-more" data-action="load-more">Weitere ${Math.min(PAGE_SIZE,remaining)} Videos anzeigen (${remaining} noch nicht angezeigt)</button></div>`);
   }
 }
-
 function applyArchivePayload(payload){
   if(!payload || payload.success!==true || !Array.isArray(payload.videos))throw new Error('Die Datenquelle hat keine gültige Archivantwort geliefert.');
   VIDEOS=payload.videos.map(v=>({
@@ -217,6 +241,11 @@ function applyArchivePayload(payload){
     publishedAt:v.publishedAt||'',
     displayedPublishedAt:v.displayedPublishedAt||''
   })).filter(v=>v.id);
+  PLAYLISTS=Array.isArray(payload.playlists)?payload.playlists.map(p=>({
+    id:String(p.id||''),
+    title:String(p.title||''),
+    url:String(p.url||('https://www.youtube.com/playlist?list='+encodeURIComponent(p.id||'')))
+  })).filter(p=>p.id&&p.title&&p.url):[];
   dataReady=true;
   render();
 }
