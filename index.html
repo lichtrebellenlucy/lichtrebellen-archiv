@@ -105,7 +105,6 @@ footer{text-align:center;color:#777166;font-size:11px;padding:25px 15px 40px}
 <script>
 const API_URL = 'https://script.google.com/macros/s/AKfycbxoUbkfgifS0PgD1-ekKMw_9KJQOB4Ikx53n2-onLSm_r3N1cjI5_b5IJihUdP2DdMw/exec';
 const CACHE_KEY = 'lichtrebellen_archiv_cache_v5';
-const CACHE_MAX_AGE = 10 * 60 * 1000;
 let VIDEOS = [];
 let PLAYLISTS = [];
 let activeFilter = 'all';
@@ -272,23 +271,20 @@ async function initializeArchive(){
     const raw=localStorage.getItem(CACHE_KEY);
     if(raw)cached=JSON.parse(raw);
   }catch(e){}
-  const cacheAge=cached&&cached.savedAt?Date.now()-cached.savedAt:Infinity;
   if(cached&&cached.payload){
     try{
       applyArchivePayload(cached.payload);
-      setConnectionStatus('Gespeicherter Datenstand · '+VIDEOS.length.toLocaleString('de-DE')+' Videos'+(cacheAge<CACHE_MAX_AGE?' · gerade aktualisiert':' · Aktualisierung wird geprüft'),'ok');
+      dataReady=true;
+      setConnectionStatus('Gespeicherter Datenstand wird angezeigt · aktuelle Daten werden geladen …','ok');
     }catch(e){cached=null;}
   }
-  if(cached && cacheAge<CACHE_MAX_AGE){
-    dataReady=true;
-    return;
-  }
   if(!cached)setConnectionStatus('Verbindung zur Archivdatenbank wird hergestellt …');
+  else setConnectionStatus('Gespeicherter Datenstand wird angezeigt · Verbindung wird aktualisiert …','ok');
   try{
     const payload=await loadJsonp();
     applyArchivePayload(payload);
     try{localStorage.setItem(CACHE_KEY,JSON.stringify({savedAt:Date.now(),payload}));}catch(e){}
-    setConnectionStatus('Live verbunden · '+VIDEOS.length.toLocaleString('de-DE')+' Videos','ok');
+    setConnectionStatus('Live verbunden · '+VIDEOS.length.toLocaleString('de-DE')+' Videos · '+PLAYLISTS.length.toLocaleString('de-DE')+' Playlists','ok');
   }catch(error){
     if(cached){
       setConnectionStatus('Offline / Verbindung fehlgeschlagen · gespeicherter Datenstand wird angezeigt','error');
